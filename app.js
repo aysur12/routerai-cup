@@ -266,6 +266,21 @@ function renderHistory(orderedPeriodMatches) {
     .join('');
 }
 
+function getLastAddedMatch(matches) {
+  if (!matches || matches.length === 0) return null;
+  return matches.reduce((latest, current) => {
+    const latestTs = latest.created_at ? Date.parse(latest.created_at) : 0;
+    const currentTs = current.created_at ? Date.parse(current.created_at) : 0;
+    if (currentTs !== latestTs) {
+      return currentTs > latestTs ? current : latest;
+    }
+    if (current.played_at !== latest.played_at) {
+      return current.played_at > latest.played_at ? current : latest;
+    }
+    return String(current.id).localeCompare(String(latest.id)) > 0 ? current : latest;
+  });
+}
+
 function render() {
   // Табы периода
   els.periodTabs.forEach((tab) => {
@@ -321,9 +336,8 @@ function render() {
   els.tugAisurLabel.textContent = `Айсур · ${summary.aisurPct}%`;
   els.tugKolyaLabel.textContent = `Коля · ${summary.kolyaPct}%`;
 
-  // Кнопка отмены последнего матча (глобально последнего)
-  const allOrdered = sortMatchesChronologically(state.matches);
-  const lastMatch = allOrdered[allOrdered.length - 1] || null;
+  // Кнопка отмены последнего добавленного матча (по created_at, а не по дате игры)
+  const lastMatch = getLastAddedMatch(state.matches);
   els.undoBtn.disabled = !lastMatch || state.busy;
   if (lastMatch) {
     els.undoBtn.textContent = `Отменить (${PLAYERS[lastMatch.winner].name}, ${formatMatchDate(lastMatch.played_at)})`;
@@ -437,8 +451,7 @@ async function handleDeleteMatch(id) {
 }
 
 async function handleUndoLast() {
-  const ordered = sortMatchesChronologically(state.matches);
-  const last = ordered[ordered.length - 1];
+  const last = getLastAddedMatch(state.matches);
   if (!last) return;
   await handleDeleteMatch(last.id);
 }
