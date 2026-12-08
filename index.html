@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ru" class="root">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кикер · Кубок RouterAI — Айсур vs Коля</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="page">
+  <div class="app">
+    <!-- Шапка -->
+    <header class="topbar">
+      <div class="topbar__brand">
+        <div class="topbar__logo" aria-hidden="true">⚽</div>
+        <div class="topbar__titles">
+          <h1 class="topbar__title">Кикер · Кубок RouterAI</h1>
+          <p class="topbar__subtitle">Ежедневные партии 1 на 1 · Рабочие недели (Пн–Пт)</p>
+        </div>
+      </div>
+
+      <div class="topbar__actions">
+        <div class="status-badge" id="storageBadge" title="Источник данных">
+          <span class="status-badge__dot" id="storageDot"></span>
+          <span class="status-badge__text" id="storageText">Загрузка...</span>
+        </div>
+        <button type="button" class="button button_variant_ghost" id="refreshBtn" title="Обновить данные">
+          Обновить
+        </button>
+        <button type="button" class="button button_variant_ghost" id="settingsBtn">
+          Supabase / Настройки
+        </button>
+      </div>
+    </header>
+
+    <!-- Главное табло -->
+    <section class="panel panel_role_scoreboard" aria-label="Счёт и ввод партий">
+      <div class="panel__header">
+        <div class="segmented" role="tablist" aria-label="Период статистики">
+          <button type="button" class="segmented__item segmented__item_active" data-period="week" role="tab" aria-selected="true">
+            Неделя (Пн–Пт)
+          </button>
+          <button type="button" class="segmented__item" data-period="month" role="tab" aria-selected="false">
+            Месяц
+          </button>
+          <button type="button" class="segmented__item" data-period="all" role="tab" aria-selected="false">
+            Всё время
+          </button>
+        </div>
+
+        <div class="period-nav" id="periodNav">
+          <button type="button" class="button button_variant_icon" id="prevPeriodBtn" aria-label="Предыдущий период">
+            ‹
+          </button>
+          <div class="period-nav__label" id="periodLabel">—</div>
+          <button type="button" class="button button_variant_icon" id="nextPeriodBtn" aria-label="Следующий период">
+            ›
+          </button>
+          <button type="button" class="button button_variant_subtle" id="todayPeriodBtn">
+            Текущий
+          </button>
+        </div>
+      </div>
+
+      <!-- Крупное табло -->
+      <div class="scoreboard">
+        <div class="player-card player-card_side_aisur">
+          <div class="player-card__head">
+            <span class="player-card__tag player-card__tag_side_aisur">Синие</span>
+            <span class="player-card__rate" id="aisurRate">50%</span>
+          </div>
+          <div class="player-card__name">Айсур</div>
+          <div class="player-card__score" id="aisurScore">0</div>
+          <button type="button" class="button button_variant_aisur" id="winAisurBtn">
+            <span class="button__label">+1 Победа Айсура</span>
+            <span class="button__kbd">1</span>
+          </button>
+        </div>
+
+        <div class="scoreboard__center">
+          <div class="scoreboard__vs">VS</div>
+          <div class="scoreboard__diff" id="scoreDiff">Ничья</div>
+          <div class="scoreboard__total" id="periodTotal">0 партий</div>
+        </div>
+
+        <div class="player-card player-card_side_kolya">
+          <div class="player-card__head">
+            <span class="player-card__tag player-card__tag_side_kolya">Красные</span>
+            <span class="player-card__rate" id="kolyaRate">50%</span>
+          </div>
+          <div class="player-card__name">Коля</div>
+          <div class="player-card__score" id="kolyaScore">0</div>
+          <button type="button" class="button button_variant_kolya" id="winKolyaBtn">
+            <span class="button__label">+1 Победа Коли</span>
+            <span class="button__kbd">2</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Полоска перевеса -->
+      <div class="tug-bar" aria-label="Соотношение побед">
+        <div class="tug-bar__track">
+          <div class="tug-bar__fill" id="tugFill"></div>
+          <div class="tug-bar__midline"></div>
+        </div>
+        <div class="tug-bar__labels">
+          <span class="tug-bar__label tug-bar__label_side_aisur" id="tugAisurLabel">Айсур · 50%</span>
+          <span class="tug-bar__label tug-bar__label_side_kolya" id="tugKolyaLabel">Коля · 50%</span>
+        </div>
+      </div>
+
+      <!-- Панель даты и отмены -->
+      <div class="action-bar">
+        <div class="action-bar__group">
+          <label class="field-inline" for="matchDateInput">
+            <span class="field-inline__label">Дата партии</span>
+            <input type="date" class="input input_type_date" id="matchDateInput">
+          </label>
+          <span class="action-bar__hint">Горячие клавиши: 1 — Айсур, 2 — Коля, Z — отмена</span>
+        </div>
+
+        <button type="button" class="button button_variant_danger-ghost" id="undoBtn" disabled>
+          Отменить последнюю
+        </button>
+      </div>
+    </section>
+
+    <!-- Аналитика и архив -->
+    <main class="dashboard">
+      <!-- Левая колонка -->
+      <div class="dashboard__col">
+        <!-- Метрики и серии -->
+        <section class="panel">
+          <div class="panel__header">
+            <h2 class="panel__title">Статистика и серии</h2>
+            <span class="panel__caption" id="statsScopeLabel">За выбранный период</span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-card__label">Текущая серия</div>
+              <div class="metric-card__value" id="currentStreakValue">—</div>
+              <div class="metric-card__sub" id="currentStreakSub">Среди всех партий</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-card__label">Рекорд Айсура</div>
+              <div class="metric-card__value metric-card__value_side_aisur" id="bestAisurStreak">0</div>
+              <div class="metric-card__sub">Побед подряд</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-card__label">Рекорд Коли</div>
+              <div class="metric-card__value metric-card__value_side_kolya" id="bestKolyaStreak">0</div>
+              <div class="metric-card__sub">Побед подряд</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-card__label">Темп игр</div>
+              <div class="metric-card__value" id="avgPerDayValue">0.0</div>
+              <div class="metric-card__sub" id="daysPlayedSub">0 игровых дней</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- График динамики -->
+        <section class="panel">
+          <div class="panel__header">
+            <h2 class="panel__title">Динамика разрыва</h2>
+            <span class="panel__caption">Выше нуля — ведёт Айсур, ниже — Коля</span>
+          </div>
+
+          <div class="chart-box" id="chartBox">
+            <div class="chart-box__empty" id="chartEmpty">Недостаточно данных для графика</div>
+            <svg class="chart-box__svg" id="leadChart" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="График разрыва по партиям"></svg>
+          </div>
+        </section>
+      </div>
+
+      <!-- Правая колонка -->
+      <div class="dashboard__col">
+        <!-- Зал славы -->
+        <section class="panel">
+          <div class="panel__header">
+            <h2 class="panel__title">Зал славы</h2>
+            <div class="segmented segmented_size_small" role="tablist" aria-label="Группировка архива">
+              <button type="button" class="segmented__item segmented__item_size_small segmented__item_active" data-archive="week" role="tab" aria-selected="true">
+                Недели
+              </button>
+              <button type="button" class="segmented__item segmented__item_size_small" data-archive="month" role="tab" aria-selected="false">
+                Месяцы
+              </button>
+            </div>
+          </div>
+
+          <div class="archive-list" id="archiveList"></div>
+        </section>
+
+        <!-- История партий -->
+        <section class="panel">
+          <div class="panel__header">
+            <h2 class="panel__title">История партий</h2>
+            <span class="panel__caption" id="historyCountLabel">0 записей</span>
+          </div>
+
+          <div class="history-list" id="historyList"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Модальное окно настроек Supabase -->
+  <div class="modal modal_hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <div class="modal__backdrop" id="modalBackdrop"></div>
+    <div class="modal__card">
+      <div class="modal__header">
+        <h2 class="modal__title" id="settingsTitle">Подключение Supabase</h2>
+        <button type="button" class="button button_variant_icon" id="closeSettingsBtn" aria-label="Закрыть">
+          ×
+        </button>
+      </div>
+
+      <div class="modal__body">
+        <p class="modal__text">
+          Укажите <strong>Project URL</strong> и <strong>anon public key</strong> из настроек проекта Supabase (Settings → API).
+          Для GitHub Pages лучше также прописать их в файле <code>config.js</code>, чтобы база работала сразу у всех коллег.
+        </p>
+
+        <div class="form-field">
+          <label class="form-field__label" for="sbUrlInput">Supabase Project URL</label>
+          <input type="url" class="input" id="sbUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co">
+        </div>
+
+        <div class="form-field">
+          <label class="form-field__label" for="sbKeyInput">Supabase Publishable key (или anon key)</label>
+          <input type="password" class="input" id="sbKeyInput" placeholder="sb_publishable_... или eyJhbGci...">
+        </div>
+
+        <div class="modal__status" id="sbStatusMsg"></div>
+
+        <div class="modal__actions">
+          <button type="button" class="button button_variant_primary" id="saveSupabaseBtn">
+            Проверить и сохранить
+          </button>
+          <button type="button" class="button button_variant_ghost" id="disconnectSupabaseBtn">
+            Локальный режим
+          </button>
+        </div>
+
+        <div class="modal__divider"></div>
+
+        <div class="modal__tools">
+          <button type="button" class="button button_variant_subtle" id="exportJsonBtn">
+            Скачать JSON бэкап
+          </button>
+          <button type="button" class="button button_variant_danger-ghost" id="resetLocalBtn">
+            Сбросить локальные данные к 14:10
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Уведомление (Toast) -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
