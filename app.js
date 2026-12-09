@@ -31,6 +31,8 @@ const state = {
   periodType: 'week', // 'week' | 'month' | 'all'
   selectedWeek: getWeekStartIso(todayWorkDate),
   selectedMonth: getMonthKey(todayWorkDate),
+  lastKnownToday: todayWorkDate,
+  dateAutoSync: true,
   archiveGroup: 'week', // 'week' | 'month'
   busy: false,
   toastTimer: null,
@@ -379,7 +381,35 @@ function render() {
   renderHistory(summary.ordered);
 }
 
+function syncTodayDate(force = false) {
+  const freshToday = getTodayWorkDate();
+  const dayChanged = freshToday !== state.lastKnownToday;
+
+  if (dayChanged) {
+    const prevWeek = getWeekStartIso(state.lastKnownToday);
+    const prevMonth = getMonthKey(state.lastKnownToday);
+    state.lastKnownToday = freshToday;
+    state.dateAutoSync = true;
+    if (state.selectedWeek === prevWeek) {
+      state.selectedWeek = getWeekStartIso(freshToday);
+    }
+    if (state.selectedMonth === prevMonth) {
+      state.selectedMonth = getMonthKey(freshToday);
+    }
+  }
+
+  if (force || state.dateAutoSync || !els.matchDateInput.value) {
+    els.matchDateInput.value = freshToday;
+    state.dateAutoSync = true;
+  }
+
+  if (dayChanged) {
+    render();
+  }
+}
+
 async function refreshData(silent = false) {
+  syncTodayDate();
   try {
     state.busy = true;
     const { mode, matches } = await loadMatches();
@@ -402,6 +432,7 @@ async function refreshData(silent = false) {
 
 async function handleRecordWin(winner) {
   if (state.busy) return;
+  syncTodayDate();
   const playedAt = els.matchDateInput.value || getTodayWorkDate();
 
   try {
@@ -422,6 +453,7 @@ async function handleRecordWin(winner) {
     render();
     bumpScoreElement(winner === 'aisur' ? els.aisurScore : els.kolyaScore);
     showToast(`Записано: победа ${PLAYERS[winner].genitive} (${formatMatchDate(playedAt)})`);
+    syncTodayDate(true);
   } catch (err) {
     console.error(err);
     showToast(`Не удалось сохранить: ${err.message}`);
@@ -514,7 +546,22 @@ function handleExportJson() {
 }
 
 function bindEvents() {
-  els.matchDateInput.value = todayWorkDate;
+  syncTodayDate(true);
+
+  els.matchDateInput.addEventListener('change', () => {
+    const freshToday = getTodayWorkDate();
+    if (!els.matchDateInput.value) {
+      syncTodayDate(true);
+      return;
+    }
+    state.dateAutoSync = els.matchDateInput.value === freshToday;
+  });
+
+  window.addEventListener('focus', () => syncTodayDate());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncTodayDate();
+  });
+  setInterval(() => syncTodayDate(), 60_000);
 
   els.winAisurBtn.addEventListener('click', () => handleRecordWin('aisur'));
   els.winKolyaBtn.addEventListener('click', () => handleRecordWin('kolya'));
